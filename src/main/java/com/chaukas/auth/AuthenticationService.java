@@ -12,6 +12,7 @@ import com.chaukas.user.UserRepository;
 import com.chaukas.user.model.User;
 import com.chaukas.user.model.UserCredentials;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthenticationService {
@@ -34,6 +36,8 @@ public class AuthenticationService {
     public RegisterResponse registerUser(RegisterRequest registerRequest) {
         final String email = registerRequest.email().trim().toLowerCase(Locale.ROOT);
         if (userRepository.findByEmail(email).isPresent()) { // We have a race condition here
+            log.error("User with email: {} already exists", email);
+
             throw new UserAlreadyExistsException(email);
         }
         final String hashedPassword = passwordEncoder.encode(registerRequest.password());
@@ -46,10 +50,12 @@ public class AuthenticationService {
                 new UserCredentials(createdUser,
                         hashedPassword)
         );
-        return new RegisterResponse(createdUser.getId(),
+        RegisterResponse response = new RegisterResponse(createdUser.getId(),
                 createdUser.getName(),
                 createdUser.getEmail(),
                 createdUser.getPhone());
+        log.info("User created: {}", registerRequest);
+        return response;
     }
 
     public LoginResponse loginUser(LoginRequest loginRequest) {
@@ -59,12 +65,16 @@ public class AuthenticationService {
         authentication = authenticationManager.authenticate(authentication);
 
         if (authentication.isAuthenticated()) {
+            log.trace("User with email {} authenticated successfully", loginRequest.email());
             String jwt = jwtService.generateToken(
                     (ChaukasUserDetails) authentication.getPrincipal()
             );
+            log.trace("Returning JWT for {}", loginRequest.email());
             return new LoginResponse(jwt);
         }
-        return new LoginResponse("Authentication Error");
+        LoginResponse response = new LoginResponse("Authentication Error");
+        log.error("Error authenticating user: {}", loginRequest.email());
+        return response;
     }
 //    Important boundary
 //    JwtService should not:

@@ -3,6 +3,7 @@ package com.chaukas.monitor.model;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
@@ -11,6 +12,7 @@ import java.time.Instant;
 @Table(name = "monitor_config")
 @Getter
 @Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MonitorConfig {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

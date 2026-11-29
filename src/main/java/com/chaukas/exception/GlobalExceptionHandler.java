@@ -67,11 +67,23 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(AuthenticationException.class)
-    public ResponseEntity<ErrorResponse> runtimeExceptionHandler(AuthenticationException exception) {
+    public ResponseEntity<ErrorResponse> authenticationExceptionHandler(AuthenticationException exception) {
         log.error(exception.getMessage(), exception);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(exception.getMessage(),
                                 "Authentication Exception",
+                                Instant.now(),
+                                null
+                        )
+                );
+    }
+
+    @ExceptionHandler(InvalidInputException.class)
+    public ResponseEntity<ErrorResponse> invalidInputExceptionHandler(InvalidInputException exception) {
+        log.warn("Invalid Input: {}", exception.getMessage());
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT)
+                .body(new ErrorResponse(exception.getMessage(),
+                                HttpStatus.UNPROCESSABLE_CONTENT.name(),
                                 Instant.now(),
                                 null
                         )
