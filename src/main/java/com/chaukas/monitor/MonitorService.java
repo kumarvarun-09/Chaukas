@@ -13,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -50,26 +52,49 @@ public class MonitorService {
         monitor.setEnabled(false);
         monitor = monitorRepository.save(monitor);
         monitorRepository.flush(); // Synchronizes pending entity changes in app with the database
-        MonitorResponse response =
-                new MonitorResponse(
-                        monitor.getId(),
-                        config.getId(),
-                        monitor.getStatus(),
-                        monitor.getConsecutiveFailures(),
-                        monitor.isEnabled(),
-                        monitor.getCreatedAt(),
-                        monitor.getLastUpdatedAt(),
-                        monitor.getNextCheckAt(),
-                        config.getVersion(),
-                        config.getName(),
-                        config.getUrl(),
-                        config.getExpectedStatusCode(),
-                        config.getTimeoutInMillis(),
-                        config.getCheckIntervalInMillis() / 1000,
-                        config.getFailureThreshold(),
-                        config.getReminderAfterFailures()
-                );
+        MonitorResponse response = buildMonitorResponse(monitor, config);
         log.info("Monitor creation processed: monitorId={}, userId={}", monitor.getId(), user.getId());
         return response;
+    }
+
+    @Transactional(readOnly = true)
+    public MonitorResponse getMonitorById(Long monitorId) {
+        Monitor monitor = monitorRepository.findByUser_IdAndId(currentUserProvider.getCurrentUserId(), monitorId).get();
+        MonitorConfig config = monitor.getCurrentConfig();
+        MonitorResponse response = buildMonitorResponse(monitor, config);
+        log.info("{} Monitors found for user", response);
+        return response;
+    }
+
+    @Transactional(readOnly = true)
+    public List<MonitorResponse> getMyMonitors() {
+        List<MonitorResponse> myMonitors =
+                monitorRepository.findByUser_Id(currentUserProvider.getCurrentUserId())
+                        .stream()
+                        .map(monitor -> buildMonitorResponse(monitor, monitor.getCurrentConfig())
+                        ).toList();
+        log.info("{} Monitors found for user", myMonitors.size());
+        return myMonitors;
+    }
+
+    private MonitorResponse buildMonitorResponse(Monitor monitor, MonitorConfig config) {
+        return new MonitorResponse(
+                monitor.getId(),
+                config.getId(),
+                monitor.getStatus(),
+                monitor.getConsecutiveFailures(),
+                monitor.isEnabled(),
+                monitor.getCreatedAt(),
+                monitor.getLastUpdatedAt(),
+                monitor.getNextCheckAt(),
+                config.getVersion(),
+                config.getName(),
+                config.getUrl(),
+                config.getExpectedStatusCode(),
+                config.getTimeoutInMillis(),
+                Math.divideExact(config.getCheckIntervalInMillis(), 1000L),
+                config.getFailureThreshold(),
+                config.getReminderAfterFailures()
+        );
     }
 }
