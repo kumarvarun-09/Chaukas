@@ -49,6 +49,7 @@ public class MonitorService {
         monitor.setCurrentConfig(config);
         monitor.setEnabled(false);
         monitor = monitorRepository.save(monitor);
+        monitorRepository.flush(); // Synchronizes pending entity changes in app with the database
         MonitorResponse response =
                 new MonitorResponse(
                         monitor.getId(),
