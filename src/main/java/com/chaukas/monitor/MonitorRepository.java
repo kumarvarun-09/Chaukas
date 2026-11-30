@@ -3,9 +3,11 @@ package com.chaukas.monitor;
 import com.chaukas.monitor.model.Monitor;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,5 +23,32 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
                         WHERE m.user.id = :userId
             """)
     List<Monitor> findByUser_Id(@Param("userId") Long userId);
+
+    @Query("""
+                        SELECT m.enabled
+                        FROM Monitor m
+                        WHERE m.id = :monitorId
+                        AND m.user.id = :userId
+            """)
+    Boolean isMonitorEnabled(@Param("monitorId") Long monitorId,
+                             @Param("userId") Long userId);
+
+    @Modifying
+    @Query("""
+                        UPDATE Monitor m
+                        SET m.enabled = :enable,
+                        m.lastUpdatedAt = :lastUpdatedAt,
+                        m.nextCheckAt = :nextCheckAt
+                        WHERE m.id = :monitorId
+                        AND m.user.id = :userId
+                        AND m.enabled <> :enable
+            """)
+    int enableDisableMonitor(@Param("monitorId") Long monitorId,
+                             @Param("userId") Long userId,
+                             @Param("enable") Boolean enable,
+                             @Param("lastUpdatedAt") Instant lastUpdatedAt,
+                             @Param("nextCheckAt") Instant nextCheckAt);
+
+    Boolean existsByUser_IdAndId(Long userId, Long monitorId);
 
 }

@@ -1,16 +1,20 @@
 package com.chaukas.monitor;
 
 import com.chaukas.auth.CurrentUserProvider;
+import com.chaukas.dto.APIResponse;
 import com.chaukas.monitor.dto.CreateMonitorRequest;
+import com.chaukas.monitor.dto.EnableDisableMonitorRequest;
 import com.chaukas.monitor.dto.MonitorResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+@Slf4j
 @RestController
 @RequestMapping("/monitors")
 @RequiredArgsConstructor
@@ -39,5 +43,12 @@ public class MonitorController {
     public ResponseEntity<MonitorResponse> getMonitor(@PathVariable("id") Long monitorId) {
         MonitorResponse monitor = monitorService.getMonitorById(monitorId);
         return ResponseEntity.ok().body(monitor);
+    }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<APIResponse> enableDisableMonitor(@PathVariable("id") Long monitorId, @Valid @RequestBody EnableDisableMonitorRequest enableDisableMonitorRequest) {
+        APIResponse apiResponse = monitorService.enableDisableMonitor(monitorId, enableDisableMonitorRequest);
+        log.info(String.valueOf(apiResponse));
+        return ResponseEntity.ok().body(apiResponse);
     }
 }

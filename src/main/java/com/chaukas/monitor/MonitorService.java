@@ -1,8 +1,10 @@
 package com.chaukas.monitor;
 
 import com.chaukas.auth.CurrentUserProvider;
+import com.chaukas.dto.APIResponse;
 import com.chaukas.exception.InvalidInputException;
 import com.chaukas.monitor.dto.CreateMonitorRequest;
+import com.chaukas.monitor.dto.EnableDisableMonitorRequest;
 import com.chaukas.monitor.dto.MonitorResponse;
 import com.chaukas.monitor.model.Monitor;
 import com.chaukas.monitor.model.MonitorConfig;
@@ -13,7 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @Slf4j
 @Service
@@ -96,5 +100,36 @@ public class MonitorService {
                 config.getFailureThreshold(),
                 config.getReminderAfterFailures()
         );
+    }
+
+    @Transactional
+    public APIResponse enableDisableMonitor(Long monitorId, EnableDisableMonitorRequest enableDisableMonitorRequest) {
+        APIResponse apiResponse;
+        final Long userId = currentUserProvider.getCurrentUserId();
+        final Instant now = Instant.now();
+        final Boolean enabled = enableDisableMonitorRequest.enabled();
+        if (monitorRepository.enableDisableMonitor(
+                monitorId,
+                userId,
+                enabled,
+                now,
+                enabled ? now : null) > 0) {
+            apiResponse = new APIResponse("Success",
+                    "monitorId: " + monitorId +
+                            " enable state changed to "
+                            + enabled);
+            log.info(String.valueOf(apiResponse));
+            return apiResponse;
+        }
+        if (monitorRepository.existsByUser_IdAndId(userId, monitorId)) {
+            apiResponse = new APIResponse("Success",
+                    "monitorId: " + monitorId +
+                            " enable state is already "
+                            + enabled);
+            log.info(String.valueOf(apiResponse));
+            return apiResponse;
+        } else {
+            throw new NoSuchElementException();
+        }
     }
 }
