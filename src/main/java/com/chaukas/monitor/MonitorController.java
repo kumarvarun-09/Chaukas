@@ -33,6 +33,12 @@ public class MonitorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<MonitorResponse> updateMonitorConfig(@PathVariable("id") Long monitorId , @Valid @RequestBody CreateMonitorRequest createMonitorRequest){
+        MonitorResponse response = monitorService.updateMonitorConfig(monitorId, createMonitorRequest);
+        return ResponseEntity.status(HttpStatus.OK).body(response);
+    }
+
     @GetMapping
     public ResponseEntity<List<MonitorResponse>> getMyMonitors() {
         List<MonitorResponse> monitors = monitorService.getMyMonitors();

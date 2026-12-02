@@ -41,16 +41,7 @@ public class MonitorService {
                 new Monitor(user, MonitorStatus.NEW, 0)
         );
         MonitorConfig config = monitorConfigRepository.save(
-                new MonitorConfig(monitor,
-                        1,
-                        createMonitorRequest.name(),
-                        createMonitorRequest.url(),
-                        createMonitorRequest.expectedStatusCode(),
-                        createMonitorRequest.timeoutInMillis(),
-                        Math.multiplyExact(createMonitorRequest.checkIntervalInSeconds(), 1000L),
-                        createMonitorRequest.failureThreshold(),
-                        createMonitorRequest.reminderAfterFailures()
-                )
+                this.createNewMonitorConfig(monitor, createMonitorRequest)
         );
         monitor.setCurrentConfig(config);
         monitor.setEnabled(false);
@@ -58,6 +49,30 @@ public class MonitorService {
         monitorRepository.flush(); // Synchronizes pending entity changes in app with the database
         MonitorResponse response = buildMonitorResponse(monitor, config);
         log.info("Monitor creation processed: monitorId={}, userId={}", monitor.getId(), user.getId());
+        return response;
+    }
+
+    @Transactional
+    public MonitorResponse updateMonitorConfig(Long monitorId, CreateMonitorRequest createMonitorRequest) {
+        if (createMonitorRequest.timeoutInMillis() >= Math.multiplyExact(createMonitorRequest.checkIntervalInSeconds(), 1000L)) {
+            throw new InvalidInputException("timeoutInMillis should be less than (checkIntervalInSeconds * 1000)");
+        }
+        Monitor monitor = monitorRepository.findByUser_IdAndId(currentUserProvider.getCurrentUserId(), monitorId).get();
+        MonitorConfig oldConfig = monitor.getCurrentConfig();
+        oldConfig.setEndedAt(Instant.now()); // Current config ended
+
+        MonitorConfig newConfig = this.createNewMonitorConfig(monitor, createMonitorRequest);
+        newConfig.setVersion(Math.addExact(oldConfig.getVersion(), 1));
+        newConfig = monitorConfigRepository.save(newConfig); // New config stored in db
+
+        monitor.setCurrentConfig(newConfig);
+
+        monitorConfigRepository.save(oldConfig);
+        monitorRepository.save(monitor); // Monitor updated with new config
+
+        monitorRepository.flush(); // Synchronizes pending entity changes in app with the database
+        MonitorResponse response = buildMonitorResponse(monitor, newConfig);
+        log.info("Monitor update processed: monitorId={} , monitorConfigId {}", monitor.getId(), newConfig.getId());
         return response;
     }
 
@@ -79,27 +94,6 @@ public class MonitorService {
                         ).toList();
         log.info("{} Monitors found for user", myMonitors.size());
         return myMonitors;
-    }
-
-    private MonitorResponse buildMonitorResponse(Monitor monitor, MonitorConfig config) {
-        return new MonitorResponse(
-                monitor.getId(),
-                config.getId(),
-                monitor.getStatus(),
-                monitor.getConsecutiveFailures(),
-                monitor.isEnabled(),
-                monitor.getCreatedAt(),
-                monitor.getLastUpdatedAt(),
-                monitor.getNextCheckAt(),
-                config.getVersion(),
-                config.getName(),
-                config.getUrl(),
-                config.getExpectedStatusCode(),
-                config.getTimeoutInMillis(),
-                Math.divideExact(config.getCheckIntervalInMillis(), 1000L),
-                config.getFailureThreshold(),
-                config.getReminderAfterFailures()
-        );
     }
 
     @Transactional
@@ -131,5 +125,39 @@ public class MonitorService {
         } else {
             throw new NoSuchElementException();
         }
+    }
+
+    private MonitorResponse buildMonitorResponse(Monitor monitor, MonitorConfig config) {
+        return new MonitorResponse(
+                monitor.getId(),
+                config.getId(),
+                monitor.getStatus(),
+                monitor.getConsecutiveFailures(),
+                monitor.isEnabled(),
+                monitor.getCreatedAt(),
+                monitor.getLastUpdatedAt(),
+                monitor.getNextCheckAt(),
+                config.getVersion(),
+                config.getName(),
+                config.getUrl(),
+                config.getExpectedStatusCode(),
+                config.getTimeoutInMillis(),
+                Math.divideExact(config.getCheckIntervalInMillis(), 1000L),
+                config.getFailureThreshold(),
+                config.getReminderAfterFailures()
+        );
+    }
+
+    private MonitorConfig createNewMonitorConfig(Monitor monitor, CreateMonitorRequest createMonitorRequest) {
+        return new MonitorConfig(monitor,
+                1,
+                createMonitorRequest.name(),
+                createMonitorRequest.url(),
+                createMonitorRequest.expectedStatusCode(),
+                createMonitorRequest.timeoutInMillis(),
+                Math.multiplyExact(createMonitorRequest.checkIntervalInSeconds(), 1000L),
+                createMonitorRequest.failureThreshold(),
+                createMonitorRequest.reminderAfterFailures()
+        );
     }
 }
