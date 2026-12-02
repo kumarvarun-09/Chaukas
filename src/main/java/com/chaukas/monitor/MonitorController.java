@@ -5,6 +5,7 @@ import com.chaukas.dto.APIResponse;
 import com.chaukas.monitor.dto.CreateMonitorRequest;
 import com.chaukas.monitor.dto.EnableDisableMonitorRequest;
 import com.chaukas.monitor.dto.MonitorResponse;
+import com.chaukas.monitor.dto.UpdateMonitorRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,9 +34,9 @@ public class MonitorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @PutMapping("/{id}")
-    public ResponseEntity<MonitorResponse> updateMonitorConfig(@PathVariable("id") Long monitorId , @Valid @RequestBody CreateMonitorRequest createMonitorRequest){
-        MonitorResponse response = monitorService.updateMonitorConfig(monitorId, createMonitorRequest);
+    @PatchMapping("/{id}/config")
+    public ResponseEntity<MonitorResponse> updateMonitorConfig(@PathVariable("id") Long monitorId , @Valid @RequestBody UpdateMonitorRequest updateMonitorRequest){
+        MonitorResponse response = monitorService.updateMonitorConfig(monitorId, updateMonitorRequest);
         return ResponseEntity.status(HttpStatus.OK).body(response);
     }
 

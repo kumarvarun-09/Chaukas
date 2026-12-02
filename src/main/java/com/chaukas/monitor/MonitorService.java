@@ -6,6 +6,7 @@ import com.chaukas.exception.InvalidInputException;
 import com.chaukas.monitor.dto.CreateMonitorRequest;
 import com.chaukas.monitor.dto.EnableDisableMonitorRequest;
 import com.chaukas.monitor.dto.MonitorResponse;
+import com.chaukas.monitor.dto.UpdateMonitorRequest;
 import com.chaukas.monitor.model.Monitor;
 import com.chaukas.monitor.model.MonitorConfig;
 import com.chaukas.user.UserRepository;
@@ -53,21 +54,34 @@ public class MonitorService {
     }
 
     @Transactional
-    public MonitorResponse updateMonitorConfig(Long monitorId, CreateMonitorRequest createMonitorRequest) {
-        if (createMonitorRequest.timeoutInMillis() >= Math.multiplyExact(createMonitorRequest.checkIntervalInSeconds(), 1000L)) {
-            throw new InvalidInputException("timeoutInMillis should be less than (checkIntervalInSeconds * 1000)");
-        }
+    public MonitorResponse updateMonitorConfig(Long monitorId, UpdateMonitorRequest updateMonitorRequest) {
         Monitor monitor = monitorRepository.findByUser_IdAndId(currentUserProvider.getCurrentUserId(), monitorId).get();
         MonitorConfig oldConfig = monitor.getCurrentConfig();
-        oldConfig.setEndedAt(Instant.now()); // Current config ended
 
-        MonitorConfig newConfig = this.createNewMonitorConfig(monitor, createMonitorRequest);
-        newConfig.setVersion(Math.addExact(oldConfig.getVersion(), 1));
+        MonitorConfig newConfig = this.updateNewMonitorConfig(monitor, oldConfig, updateMonitorRequest);
+        if (hasSameSettings(oldConfig, newConfig)) {
+            MonitorResponse response = buildMonitorResponse(monitor, newConfig);
+            log.info("New config has same settings for monitorId={} , monitorConfigId {}", monitor.getId(), newConfig.getId());
+            return response;
+        }
+        if (newConfig.getTimeoutInMillis() >= newConfig.getCheckIntervalInMillis()) {
+            throw new InvalidInputException("timeoutInMillis should be less than (checkIntervalInSeconds * 1000)");
+        }
+
+        oldConfig.setEndedAt(Instant.now()); // Current config ended
+        monitorConfigRepository.save(oldConfig);
+
         newConfig = monitorConfigRepository.save(newConfig); // New config stored in db
 
         monitor.setCurrentConfig(newConfig);
 
-        monitorConfigRepository.save(oldConfig);
+        if (!oldConfig.getUrl().equals(newConfig.getUrl()) ||
+                !oldConfig.getExpectedStatusCode().equals(newConfig.getExpectedStatusCode())
+        ) {
+            monitor.setStatus(MonitorStatus.NEW);
+            monitor.setConsecutiveFailures(0);
+            log.info("Setting monitor status to NEW for monitorId: {}", monitor.getId());
+        }
         monitorRepository.save(monitor); // Monitor updated with new config
 
         monitorRepository.flush(); // Synchronizes pending entity changes in app with the database
@@ -151,13 +165,55 @@ public class MonitorService {
     private MonitorConfig createNewMonitorConfig(Monitor monitor, CreateMonitorRequest createMonitorRequest) {
         return new MonitorConfig(monitor,
                 1,
-                createMonitorRequest.name(),
-                createMonitorRequest.url(),
+                createMonitorRequest.name().trim(),
+                createMonitorRequest.url().trim(),
                 createMonitorRequest.expectedStatusCode(),
                 createMonitorRequest.timeoutInMillis(),
                 Math.multiplyExact(createMonitorRequest.checkIntervalInSeconds(), 1000L),
                 createMonitorRequest.failureThreshold(),
                 createMonitorRequest.reminderAfterFailures()
         );
+    }
+
+    private MonitorConfig updateNewMonitorConfig(Monitor monitor, MonitorConfig currentConfig, UpdateMonitorRequest updateMonitorRequest) {
+        String name = updateMonitorRequest.name() != null
+                ? updateMonitorRequest.name() : currentConfig.getName();
+        String url = updateMonitorRequest.url() != null
+                ? updateMonitorRequest.url() : currentConfig.getUrl();
+        Integer expectedStatusCode = updateMonitorRequest.expectedStatusCode() != null
+                ? updateMonitorRequest.expectedStatusCode() : currentConfig.getExpectedStatusCode();
+        Long timeoutInMillis = updateMonitorRequest.timeoutInMillis() != null
+                ? updateMonitorRequest.timeoutInMillis() : currentConfig.getTimeoutInMillis();
+        Long checkIntervalInMilliSeconds = updateMonitorRequest.checkIntervalInSeconds() != null
+                ? updateMonitorRequest.checkIntervalInSeconds() : currentConfig.getCheckIntervalInMillis();
+        if (updateMonitorRequest.checkIntervalInSeconds() != null) {
+            checkIntervalInMilliSeconds = Math.multiplyExact(checkIntervalInMilliSeconds, 1000L);
+        }
+        Integer failureThreshold = updateMonitorRequest.failureThreshold() != null
+                ? updateMonitorRequest.failureThreshold() : currentConfig.getFailureThreshold();
+        Integer reminderAfterFailures = updateMonitorRequest.reminderAfterFailures() != null
+                ? updateMonitorRequest.reminderAfterFailures() : currentConfig.getReminderAfterFailures();
+
+        return new MonitorConfig(
+                monitor,
+                Math.addExact(currentConfig.getVersion(), 1),
+                name.trim(),
+                url.trim(),
+                expectedStatusCode,
+                timeoutInMillis,
+                checkIntervalInMilliSeconds,
+                failureThreshold,
+                reminderAfterFailures
+        );
+    }
+
+    private boolean hasSameSettings(MonitorConfig oldConfig, MonitorConfig newConfig) {
+        return oldConfig.getName().equals(newConfig.getName())
+                && oldConfig.getUrl().equals(newConfig.getUrl())
+                && oldConfig.getExpectedStatusCode().equals(newConfig.getExpectedStatusCode())
+                && oldConfig.getTimeoutInMillis().equals(newConfig.getTimeoutInMillis())
+                && oldConfig.getCheckIntervalInMillis().equals(newConfig.getCheckIntervalInMillis())
+                && oldConfig.getFailureThreshold().equals(newConfig.getFailureThreshold())
+                && oldConfig.getReminderAfterFailures().equals(newConfig.getReminderAfterFailures());
     }
 }
