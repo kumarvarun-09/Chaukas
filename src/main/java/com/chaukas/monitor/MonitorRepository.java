@@ -1,10 +1,8 @@
 package com.chaukas.monitor;
 
 import com.chaukas.monitor.model.Monitor;
-import org.springframework.data.jpa.repository.EntityGraph;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
@@ -15,6 +13,10 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
 
     @EntityGraph(attributePaths = "currentConfig")
     Optional<Monitor> findByUser_IdAndId(Long userId, Long monitorId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+        //  Pessimistic Locking
+    Optional<Monitor> findForUpdateByUser_IdAndId(Long userId, Long monitorId);
 
     @Query("""
                         SELECT m

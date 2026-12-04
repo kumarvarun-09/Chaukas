@@ -55,13 +55,14 @@ public class MonitorService {
 
     @Transactional
     public MonitorResponse updateMonitorConfig(Long monitorId, UpdateMonitorRequest updateMonitorRequest) {
-        Monitor monitor = monitorRepository.findByUser_IdAndId(currentUserProvider.getCurrentUserId(), monitorId).get();
+        Monitor monitor = monitorRepository // Pessimistic Locking
+                .findForUpdateByUser_IdAndId(currentUserProvider.getCurrentUserId(), monitorId).get();
         MonitorConfig oldConfig = monitor.getCurrentConfig();
 
         MonitorConfig newConfig = this.updateNewMonitorConfig(monitor, oldConfig, updateMonitorRequest);
         if (hasSameSettings(oldConfig, newConfig)) {
-            MonitorResponse response = buildMonitorResponse(monitor, newConfig);
-            log.info("New config has same settings for monitorId={} , monitorConfigId {}", monitor.getId(), newConfig.getId());
+            MonitorResponse response = buildMonitorResponse(monitor, oldConfig);
+            log.info("New config has same settings for monitorId={} , monitorConfigId {}", monitor.getId(), oldConfig.getId());
             return response;
         }
         if (newConfig.getTimeoutInMillis() >= newConfig.getCheckIntervalInMillis()) {
@@ -80,6 +81,7 @@ public class MonitorService {
         ) {
             monitor.setStatus(MonitorStatus.NEW);
             monitor.setConsecutiveFailures(0);
+            monitor.setNextCheckAt(monitor.isEnabled() ? Instant.now() : null);
             log.info("Setting monitor status to NEW for monitorId: {}", monitor.getId());
         }
         monitorRepository.save(monitor); // Monitor updated with new config
