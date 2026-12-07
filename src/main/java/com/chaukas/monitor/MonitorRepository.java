@@ -51,6 +51,16 @@ public interface MonitorRepository extends JpaRepository<Monitor, Long> {
                              @Param("lastUpdatedAt") Instant lastUpdatedAt,
                              @Param("nextCheckAt") Instant nextCheckAt);
 
+    @Query(value = """
+            SELECT m.* FROM monitor m WHERE enabled = true
+            AND  next_check_at <= :timestamp
+            ORDER BY next_check_at ASC, id ASC
+            FETCH FIRST :limit ROWS ONLY
+            FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
+    List<Monitor> getMonitorsEligibleForCheck(@Param("timestamp") Instant timestamp,
+                                              @Param("limit") Integer limit);
+
     Boolean existsByUser_IdAndId(Long userId, Long monitorId);
 
 }
