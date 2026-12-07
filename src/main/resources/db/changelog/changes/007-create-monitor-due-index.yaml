@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007
+      author: chaukas
+      changes:
+        - sql: "CREATE INDEX idx_monitor_due
+        ON monitor (next_check_at, id)
+        WHERE enabled = true;"
