@@ -7,8 +7,7 @@ public record HealthCheckTask(
         Long monitorConfigId,
         String url,
         Integer expectedStatusCode,
-        Long timeoutInMillis
-        ,
+        Long timeoutInMillis,
         Instant scheduledAt
 ) {
 }
